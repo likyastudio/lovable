@@ -8,6 +8,7 @@ interface AddLeadModalProps {
     category: string;
     district: string;
     phone: string;
+    instagram?: string;
     google_rating: number | null;
     reviews_count: number;
     address: string;
@@ -21,6 +22,7 @@ export function AddLeadModal({ isOpen, onAdd, onClose }: AddLeadModalProps) {
   const [category, setCategory] = useState("Kafe");
   const [district, setDistrict] = useState("Antalya");
   const [phone, setPhone] = useState("");
+  const [instagram, setInstagram] = useState("");
   const [rating, setRating] = useState("4.8");
   const [reviews, setReviews] = useState("150");
   const [address, setAddress] = useState("");
@@ -36,6 +38,7 @@ export function AddLeadModal({ isOpen, onAdd, onClose }: AddLeadModalProps) {
       category: category.trim(),
       district: district.trim() || "Antalya",
       phone: phone.trim(),
+      instagram: instagram.trim(),
       google_rating: rating ? Number(rating) : null,
       reviews_count: reviews ? Number(reviews) : 0,
       address: address.trim(),
@@ -43,6 +46,7 @@ export function AddLeadModal({ isOpen, onAdd, onClose }: AddLeadModalProps) {
     });
     setName("");
     setPhone("");
+    setInstagram("");
     setAddress("");
     onClose();
   }
@@ -140,6 +144,17 @@ export function AddLeadModal({ isOpen, onAdd, onClose }: AddLeadModalProps) {
                 className="input-dark w-full rounded-lg px-3 py-2 text-sm font-mono-num"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Instagram (opsiyonel)</label>
+            <input
+              type="text"
+              value={instagram}
+              onChange={(e) => setInstagram(e.target.value)}
+              placeholder="@kullaniciadi veya instagram.com/..."
+              className="input-dark w-full rounded-lg px-3 py-2 text-sm font-mono-num"
+            />
           </div>
 
           <div>

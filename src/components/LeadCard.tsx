@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Globe,
   Image as ImageIcon,
+  Instagram,
   MessageCircle,
   QrCode,
   Star,
@@ -17,6 +18,7 @@ import { VALID_STATUSES, VENUE_DESIGN_OPTIONS } from "../types";
 import { detectVenuePreset } from "../lib/leadParser";
 import {
   buildMessageForTemplate,
+  extractInstagramHandle,
   formatDisplayPhone,
   isMobilePhone,
   slugify,
@@ -51,6 +53,7 @@ interface LeadCardProps {
   onUpdate: (id: string, patch: Partial<Lead>) => void;
   onDelete: (id: string) => void;
   onOpenSitePreview: (lead: Lead) => void;
+  onInstagramDmSent: () => void;
   onOpenLightbox: (payload: {
     lead: Lead;
     kind: "mockup" | "qr";
@@ -69,6 +72,7 @@ export function LeadCard({
   onUpdate,
   onDelete,
   onOpenSitePreview,
+  onInstagramDmSent,
   onOpenLightbox,
   onNotify,
 }: LeadCardProps) {
@@ -82,6 +86,7 @@ export function LeadCard({
   const [qrUrl, setQrUrl] = useState<string>("");
   const [msgDraft, setMsgDraft] = useState<string>(lead.custom_message);
   const [notesDraft, setNotesDraft] = useState<string>(lead.notes);
+  const [igDraft, setIgDraft] = useState<string>(lead.instagram || "");
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -91,6 +96,10 @@ export function LeadCard({
   useEffect(() => {
     setNotesDraft(lead.notes);
   }, [lead.notes]);
+
+  useEffect(() => {
+    setIgDraft(lead.instagram || "");
+  }, [lead.instagram]);
 
   useEffect(() => {
     let active = true;
@@ -188,6 +197,53 @@ export function LeadCard({
     onNotify('WhatsApp açıldı · Durum "Mesaj Atıldı" olarak güncellendi', "success");
   }
 
+  function saveInstagramHandle(rawVal: string) {
+    const clean = extractInstagramHandle(rawVal);
+    setIgDraft(clean);
+    if (clean !== (lead.instagram || "")) {
+      onUpdate(lead.id, { instagram: clean });
+      if (clean) onNotify(`Instagram hesabı @${clean} kaydedildi`, "success");
+    }
+  }
+
+  async function handleSendInstagramDm() {
+    const cleanMsg = msgDraft.trim();
+    const handle = extractInstagramHandle(igDraft || lead.instagram || "");
+
+    try {
+      await navigator.clipboard.writeText(cleanMsg);
+    } catch {
+      // ignore clipboard restriction
+    }
+
+    if (handle) {
+      window.open(`https://ig.me/m/${encodeURIComponent(handle)}`, "_blank", "noopener,noreferrer");
+      onUpdate(lead.id, {
+        instagram: handle,
+        custom_message: cleanMsg,
+        status: "Mesaj Atıldı",
+      });
+      onInstagramDmSent();
+      onNotify(
+        `@${handle} DM açıldı & mesaj kopyalandı — kutuya yapıştırıp gönderin`,
+        "success"
+      );
+    } else {
+      const searchQuery = encodeURIComponent(
+        `site:instagram.com "${lead.business_name}" ${lead.district || "Antalya"}`
+      );
+      window.open(`https://www.google.com/search?q=${searchQuery}`, "_blank", "noopener,noreferrer");
+      onNotify(
+        "Mesaj panoya kopyalandı · Instagram profilini bulup @kullaniciadi alanına yazabilirsiniz",
+        "default"
+      );
+    }
+  }
+
+  const igSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(
+    `site:instagram.com "${lead.business_name}" ${lead.district || "Antalya"}`
+  )}`;
+
   return (
     <article className="surface-card rounded-2xl p-4 sm:p-5">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -262,6 +318,45 @@ export function LeadCard({
                       kopyala
                     </button>
                   </>
+                )}
+              </div>
+
+              {/* Instagram Handle Inline Input + Search */}
+              <div className="flex items-center gap-1.5 pt-0.5">
+                <Instagram className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                <input
+                  type="text"
+                  value={igDraft}
+                  onChange={(e) => setIgDraft(e.target.value)}
+                  onBlur={() => saveInstagramHandle(igDraft)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="@instagram kullanıcı adı veya link..."
+                  className="input-dark rounded-md px-2 py-1 text-xs flex-1 min-w-0 font-mono-num text-pink-200 placeholder:text-zinc-600"
+                />
+                {igDraft ? (
+                  <a
+                    href={`https://www.instagram.com/${encodeURIComponent(
+                      extractInstagramHandle(igDraft) || igDraft
+                    )}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-pink-300 hover:text-pink-200 whitespace-nowrap"
+                  >
+                    Profil ↗
+                  </a>
+                ) : (
+                  <a
+                    href={igSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-zinc-400 hover:text-pink-300 whitespace-nowrap"
+                  >
+                    IG&apos;de Bul ↗
+                  </a>
                 )}
               </div>
               {lead.description && (
@@ -464,10 +559,11 @@ export function LeadCard({
         <div className="xl:col-span-5 flex flex-col justify-between space-y-3">
           <div className="flex-1 flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {(
                   [
                     { key: "first_touch", label: "Görselli Mesaj" },
+                    { key: "instagram_dm", label: "IG DM" },
                     { key: "short_direct", label: "Sade Mesaj" },
                     { key: "follow_up", label: "Takip" },
                   ] as { key: MessageTemplateKey; label: string }[]
@@ -485,7 +581,7 @@ export function LeadCard({
 
               <button
                 type="button"
-                onClick={() => handleCopyText(msgDraft, "WhatsApp mesajı kopyalandı")}
+                onClick={() => handleCopyText(msgDraft, "Mesaj kopyalandı")}
                 className="text-xs px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 inline-flex items-center gap-1.5 transition"
               >
                 <Copy className="w-3 h-3" />
@@ -515,7 +611,7 @@ export function LeadCard({
                 className="text-xs px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 inline-flex items-center gap-1.5 transition disabled:opacity-40"
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#D4A853]" />
-                <span>Mockup Kopyala</span>
+                <span>Görseli Kopyala</span>
               </button>
               <button
                 type="button"
@@ -524,19 +620,35 @@ export function LeadCard({
                 className="text-xs px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 inline-flex items-center gap-1.5 transition disabled:opacity-40"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#D4A853]" />
-                <span>QR Kopyala</span>
+                <span>QR</span>
               </button>
             </div>
 
-            <button
-              type="button"
-              disabled={!lead.phone}
-              onClick={handleSendWhatsApp}
-              className="btn-whatsapp rounded-xl px-4 py-2.5 text-xs sm:text-sm inline-flex items-center gap-2"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp ile Gönder</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSendInstagramDm}
+                title={
+                  igDraft
+                    ? `@${extractInstagramHandle(igDraft) || igDraft} hesabına DM aç & mesajı kopyala`
+                    : "Mesajı kopyala & Instagram profilini bul"
+                }
+                className="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#E1306C] to-[#F77737] hover:brightness-110 text-white inline-flex items-center gap-1.5 transition"
+              >
+                <Instagram className="w-4 h-4" />
+                <span>Instagram DM</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!lead.phone}
+                onClick={handleSendWhatsApp}
+                className="btn-whatsapp rounded-xl px-4 py-2.5 text-xs sm:text-sm inline-flex items-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
