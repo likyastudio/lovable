@@ -1,5 +1,11 @@
 import type { Lead, VenueDesignPreset } from "../types";
-import { buildMessageForTemplate, inferDistrict, normalizeTrPhone, toAsciiLower } from "./phone";
+import {
+  buildMessageForTemplate,
+  extractInstagramHandle,
+  inferDistrict,
+  normalizeTrPhone,
+  toAsciiLower,
+} from "./phone";
 
 const SOCIAL_ONLY_DOMAINS = [
   "instagram.com",
@@ -136,6 +142,10 @@ export function normalizeScrapedRecord(
   ).trim();
   const hasWebsite = hasRealWebsite(website);
 
+  const instagram =
+    extractInstagramHandle(String(raw.instagram || raw.Instagram || "")) ||
+    extractInstagramHandle(website);
+
   const phone = normalizeTrPhone(
     String(raw.phone || raw.Phone || raw.phoneUnformatted || raw.telephone || "")
   );
@@ -209,6 +219,7 @@ export function normalizeScrapedRecord(
     category,
     district,
     phone,
+    instagram,
     google_rating: parsedRating !== null && Number.isFinite(parsedRating) ? parsedRating : null,
     reviews_count,
     address,

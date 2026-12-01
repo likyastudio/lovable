@@ -77,7 +77,7 @@ export const VENUE_DESIGN_OPTIONS: {
 
 export type ScraperEngine = "apify" | "gosom" | "serpapi";
 
-export type MessageTemplateKey = "first_touch" | "short_direct" | "follow_up";
+export type MessageTemplateKey = "first_touch" | "short_direct" | "instagram_dm" | "follow_up";
 
 export interface Lead {
   id: string;
@@ -85,6 +85,7 @@ export interface Lead {
   category: string;
   district: string;
   phone: string;
+  instagram?: string;
   google_rating: number | null;
   reviews_count: number;
   address: string;

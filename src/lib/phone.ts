@@ -159,8 +159,31 @@ function getSectorBenefit(category: string, businessName = ""): string {
   return "hizmetlerinizi sergileyebileceğiniz ve müşterilerinizin size tek tıkla ulaşabileceği";
 }
 
+export function extractInstagramHandle(raw?: string | null): string {
+  if (!raw) return "";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "";
+
+  const urlMatch = trimmed.match(
+    /(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|instagr\.am)\/([a-zA-Z0-9._]+)/i
+  );
+  if (urlMatch && urlMatch[1]) {
+    const candidate = urlMatch[1].replace(/\/+$/, "").toLowerCase();
+    const blocked = ["p", "reel", "reels", "explore", "stories", "accounts", "direct", "tv"];
+    if (!blocked.includes(candidate)) return candidate;
+    return "";
+  }
+
+  // Raw handle like "@melisaoksunbeauty" or "melisaoksunbeauty"
+  if (!trimmed.includes("/") && !trimmed.includes(" ")) {
+    const clean = trimmed.replace(/^@+/, "").trim();
+    if (/^[a-zA-Z0-9._]{2,30}$/.test(clean)) return clean.toLowerCase();
+  }
+  return "";
+}
+
 /**
- * Clean, warm, sincere Turkish WhatsApp messages — zero fluff, zero walls of text.
+ * Clean, warm, sincere Turkish WhatsApp & Instagram DM messages — zero fluff.
  */
 export function buildMessageForTemplate(
   lead: Pick<Lead, "business_name" | "category" | "district" | "google_rating" | "reviews_count">,
@@ -171,6 +194,16 @@ export function buildMessageForTemplate(
 ): string {
   const cleanSite = (siteUrl || "https://likyastudios.live").replace(/\/isletmeler\/?$/, "");
   const benefit = getSectorBenefit(lead.category, lead.business_name);
+
+  if (template === "instagram_dm") {
+    return (
+      `Merhaba, ${lead.business_name} sayfanızı inceledik ancak bir web sitenizi bulamadık. ` +
+      `Likya Studios olarak, ${benefit} uygun fiyatlı bir web sitesi geliştirebiliriz. ` +
+      `Fikir vermesi için küçük bir örnek tasarım hazırladık, görmek isterseniz buradan paylaşabiliriz. ` +
+      `Çalışmalarımıza profilimizden (@likyastudios) veya ${cleanSite} adresinden bakabilirsiniz. ` +
+      `İstemezseniz haber verin, tekrar yazmayacağız. Likya Studios`
+    );
+  }
 
   if (template === "short_direct") {
     return (

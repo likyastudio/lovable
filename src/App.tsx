@@ -35,6 +35,7 @@ import {
 } from "./lib/githubScraper";
 import {
   buildMessageForTemplate,
+  extractInstagramHandle,
   isMobilePhone,
   normalizeTrPhone,
   slugify,
@@ -154,6 +155,17 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [mobileOnlyFilter, setMobileOnlyFilter] = useState(false);
+  const [igOnlyFilter, setIgOnlyFilter] = useState(false);
+
+  // Daily safe Instagram DM counter (recommended max 10–15 personalized DMs/day)
+  const todayIgKey = `likya_ig_dm_${new Date().toISOString().slice(0, 10)}`;
+  const [todayIgDms, setTodayIgDms] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(`likya_ig_dm_${new Date().toISOString().slice(0, 10)}`)) || 0;
+    } catch {
+      return 0;
+    }
+  });
 
   // Modals & Lightbox
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -236,6 +248,7 @@ export default function App() {
             category: item.category || next[idx].category,
             district: item.district || next[idx].district,
             phone: item.phone || next[idx].phone,
+            instagram: next[idx].instagram || item.instagram,
             google_rating: item.google_rating ?? next[idx].google_rating,
             reviews_count: item.reviews_count || next[idx].reviews_count,
             address: item.address || next[idx].address,
@@ -416,6 +429,7 @@ export default function App() {
     category: string;
     district: string;
     phone: string;
+    instagram?: string;
     google_rating: number | null;
     reviews_count: number;
     address: string;
@@ -428,6 +442,7 @@ export default function App() {
       category: payload.category,
       district: payload.district,
       phone: normalizeTrPhone(payload.phone),
+      instagram: extractInstagramHandle(payload.instagram),
       google_rating: payload.google_rating,
       reviews_count: payload.reviews_count,
       address: payload.address,
@@ -449,6 +464,18 @@ export default function App() {
     );
     mergeIncomingLeads([newLead]);
     notify(`${newLead.business_name} eklendi ve mekana özel görselleri hazırlandı`, "success");
+  }
+
+  function handleInstagramDmSent() {
+    setTodayIgDms((prev) => {
+      const next = prev + 1;
+      try {
+        localStorage.setItem(todayIgKey, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }
 
   async function handleImportFile(file: File) {
@@ -561,9 +588,10 @@ export default function App() {
         if (categoryFilter && l.category !== categoryFilter) return false;
         if (statusFilter && l.status !== statusFilter) return false;
         if (mobileOnlyFilter && !isMobilePhone(l.phone)) return false;
+        if (igOnlyFilter && !l.instagram) return false;
         if (q) {
           const hay = toAsciiLower(
-            `${l.business_name} ${l.district} ${l.category} ${l.phone} ${l.address} ${l.notes} ${l.description || ""}`
+            `${l.business_name} ${l.district} ${l.category} ${l.phone} ${l.instagram || ""} ${l.address} ${l.notes} ${l.description || ""}`
           );
           if (!hay.includes(q)) return false;
         }
@@ -574,7 +602,7 @@ export default function App() {
         if (diff !== 0) return diff;
         return (b.reviews_count || 0) - (a.reviews_count || 0);
       });
-  }, [leads, search, districtFilter, categoryFilter, statusFilter, mobileOnlyFilter]);
+  }, [leads, search, districtFilter, categoryFilter, statusFilter, mobileOnlyFilter, igOnlyFilter]);
 
   if (settings.pinEnabled && !unlocked) {
     return (
@@ -950,16 +978,27 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2 flex items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-zinc-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={mobileOnlyFilter}
-                  onChange={(e) => setMobileOnlyFilter(e.target.checked)}
-                  className="w-4 h-4 accent-emerald-500"
-                />
-                <span>Sadece 905...</span>
-              </label>
+            <div className="lg:col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={mobileOnlyFilter}
+                    onChange={(e) => setMobileOnlyFilter(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-500"
+                  />
+                  <span>905...</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs text-pink-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={igOnlyFilter}
+                    onChange={(e) => setIgOnlyFilter(e.target.checked)}
+                    className="w-4 h-4 accent-pink-500"
+                  />
+                  <span>IG Var</span>
+                </label>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -968,6 +1007,7 @@ export default function App() {
                   setCategoryFilter("");
                   setStatusFilter("");
                   setMobileOnlyFilter(false);
+                  setIgOnlyFilter(false);
                 }}
                 title="Filtreleri Sıfırla"
                 className="text-xs text-zinc-400 hover:text-white inline-flex items-center gap-1"
@@ -979,13 +1019,25 @@ export default function App() {
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                <strong className="text-zinc-300 font-mono-num">{filteredLeads.length}</strong>{" "}
+                gerçek işletme listeleniyor
+              </span>
+              <span
+                className={`font-mono-num px-2 py-0.5 rounded-md border ${
+                  todayIgDms >= 15
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                    : "border-pink-500/25 bg-pink-500/10 text-pink-300"
+                }`}
+              >
+                Bugün IG DM: {todayIgDms} / 15
+              </span>
+            </div>
             <span>
-              <strong className="text-zinc-300 font-mono-num">{filteredLeads.length}</strong>{" "}
-              gerçek işletme listeleniyor
-            </span>
-            <span>
-              Hızlı Akış: <strong className="text-[#E5BE6F]">Mockup Kopyala</strong> →{" "}
-              <strong className="text-emerald-400">WhatsApp ile Gönder</strong> (0545 776 05 57)
+              Hızlı Akış: <strong className="text-[#E5BE6F]">Görseli Kopyala</strong> →{" "}
+              <strong className="text-pink-400">Instagram DM</strong> veya{" "}
+              <strong className="text-emerald-400">WhatsApp</strong>
             </span>
           </div>
         </section>
@@ -1022,6 +1074,7 @@ export default function App() {
                 onUpdate={handleUpdateLead}
                 onDelete={handleDeleteLead}
                 onOpenSitePreview={(l) => setSitePreviewLeadId(l.id)}
+                onInstagramDmSent={handleInstagramDmSent}
                 onOpenLightbox={setLightbox}
                 onNotify={notify}
               />
