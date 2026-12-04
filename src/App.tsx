@@ -53,6 +53,7 @@ import { AddLeadModal } from "./components/AddLeadModal";
 import { ImageModal } from "./components/ImageModal";
 import { SitePreviewModal } from "./components/SitePreviewModal";
 import { LeadCard } from "./components/LeadCard";
+import { IgQueueModal } from "./components/IgQueueModal";
 
 // Fresh v3 key wipes any old fake demo records cleanly and starts with 100% real Antalya data
 const LEADS_STORAGE_KEY = "likya_crm_v3_real_leads";
@@ -168,6 +169,7 @@ export default function App() {
   });
 
   // Modals & Lightbox
+  const [igQueueOpen, setIgQueueOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [sitePreviewLeadId, setSitePreviewLeadId] = useState<string | null>(null);
@@ -1033,6 +1035,12 @@ export default function App() {
               >
                 Bugün IG DM: {todayIgDms} / 15
               </span>
+              <button
+                onClick={() => setIgQueueOpen(true)}
+                className="px-2 py-0.5 rounded-md border border-pink-500/40 bg-pink-600/20 text-pink-200 hover:bg-pink-600/30"
+              >
+                Günlük 10 DM Kuyruğu
+              </button>
             </div>
             <span>
               Hızlı Akış: <strong className="text-[#E5BE6F]">Görseli Kopyala</strong> →{" "}
@@ -1041,6 +1049,16 @@ export default function App() {
             </span>
           </div>
         </section>
+
+        {igQueueOpen && (
+          <IgQueueModal
+            leads={leads}
+            todayCount={todayIgDms}
+            onUpdate={handleUpdateLead}
+            onSent={handleInstagramDmSent}
+            onClose={() => setIgQueueOpen(false)}
+          />
+        )}
 
         {/* 4. Leads List */}
         <section aria-label="İşletme Kartları" className="space-y-4">
