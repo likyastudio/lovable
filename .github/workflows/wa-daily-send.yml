@@ -1,0 +1,30 @@
+name: WhatsApp Günlük Gönderim
+on:
+  schedule:
+    - cron: '0 7 * * 1-6' # 10:00 TR, Pzt-Cmt
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Deneme (göndermeden listele)'
+        default: 'true'
+permissions:
+  contents: write
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Gönder
+        env:
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_NUMBER_ID: ${{ secrets.WA_PHONE_NUMBER_ID }}
+          WA_TEMPLATE_NAME: ${{ secrets.WA_TEMPLATE_NAME }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
+        run: node scripts/wa-daily-send.mjs
+      - name: Durumu kaydet
+        run: |
+          git config user.name "likya-bot"; git config user.email "bot@likyastudios.live"
+          git add data/wa-sent.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "chore: wa sent log" && git push)
